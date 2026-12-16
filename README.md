@@ -1,4 +1,4 @@
-# ai-threads
+# AI Threads
 
 **Visual syntheses of AI discussions (Hacker News and more)**
 
@@ -14,9 +14,8 @@ Each study in this repository turns one such discussion into a **one-page visual
 |------|-------|--------|
 | Dec 2026 | [Vibe-coded internal tools use/adoption study](https://renaudpawlak.github.io/ai-threads/studies/2026-12-vibe-coded-tools/) | [Ask HN: Are you using your co-workers vibecoded tools?](https://news.ycombinator.com/item?id=50908326) |
 
-## Method
+## Disclaimer
 
-- The full thread is read and each top-level answer is coded by hand (stance, reasons, tool types, roles).
 - Counts are approximate and reflect what commenters say. They are not measured data.
 - Commenters are not named: the studies report roles and tool types, not authors.
 - Pages are vibe-coded with [Claude Code](https://claude.com/claude-code).
@@ -32,5 +31,3 @@ I'm **looking for industrial and research partnerships**. If this work resonates
 ```
 studies/<yyyy-mm-topic>/index.html    one self-contained page per study
 ```
-
-Study links point to GitHub Pages, so the pages open rendered rather than as source code.
