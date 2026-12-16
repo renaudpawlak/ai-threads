@@ -58,12 +58,12 @@ h3 { font-size: 14px; margin: 0 0 2px; }
 .sub a { color: var(--bar); text-decoration: none; }
 .sub a:hover { text-decoration: underline; }
 .note { color: var(--ink-2); font-size: 12px; margin: 24px 0 0; }
-.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); gap: 12px; }
 .tile, .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
 .tile .v { font-size: 28px; font-weight: 600; }
 .tile .l { color: var(--ink-2); font-size: 12px; }
-.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 16px; }
-.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr)); gap: 16px; }
+.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 16px; }
 .card .cap { color: var(--ink-2); font-size: 12px; margin-bottom: 8px; }
 svg { display: block; width: 100%; height: auto; overflow: visible; }
 svg text { fill: var(--ink); font-size: 12px; font-family: inherit; }
@@ -105,6 +105,7 @@ ul.list .ic { font-weight: 700; width: 14px; flex: none; }
 .gh { color: var(--ink-2); display: flex; }
 .gh:hover { color: var(--ink); }
 .theme-toggle { font: inherit; font-size: 12px; background: var(--surface); color: var(--ink-2); border: 1px solid var(--border); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+@media (max-width: 600px) { .viz-root { padding: 20px 12px 48px; } .top-right { float: none; justify-content: flex-end; margin-bottom: 8px; } .tile .v { font-size: 24px; } }
 </style>
 </head>
 <body>
@@ -272,8 +273,29 @@ function bindTip(node, html) {
 const NS = "http://www.w3.org/2000/svg";
 function el(tag, attrs, parent) { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (parent) parent.appendChild(n); return n; }
 
+// Narrow screens get a phone layout: the SVGs would otherwise shrink their text to ~7px
+const narrow = () => document.querySelector(".wrap").clientWidth < 560;
+
 // ---------- Horizontal bar chart ----------
+function hbarNarrow(id, data) {
+  const W = 330, barH = 12, rowH = 40;
+  const H = data.length * rowH;
+  const max = Math.max(...data.map(d => d[1]));
+  const plotW = W - 30;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
+  data.forEach(([label, v, note], i) => {
+    const y = i * rowH, w = Math.max(2, v / max * plotW), r = Math.min(4, w / 2), by = y + 20;
+    const g = el("g", {}, svg);
+    el("text", { x: 0, y: y + 13 }, g).textContent = label;
+    el("path", { fill: "var(--bar)",
+      d: `M0,${by} h${w - r} a${r},${r} 0 0 1 ${r},${r} v${barH - 2 * r} a${r},${r} 0 0 1 -${r},${r} h-${w - r} z` }, g);
+    el("text", { x: w + 6, y: by + barH - 1, class: "num" }, g).textContent = v;
+    bindTip(el("rect", { class: "hit", x: 0, y, width: W, height: rowH }, g), `<b>${label}: ${v}</b>${note || ""}`);
+  });
+  document.getElementById(id).appendChild(svg);
+}
 function hbar(id, data, labelW) {
+  if (narrow()) return hbarNarrow(id, data);
   const W = 520, barH = 18, gap = 10;
   const H = data.length * (barH + gap);
   const max = Math.max(...data.map(d => d[1]));
@@ -296,7 +318,10 @@ hbar("typeChart", types, 230);
 
 // ---------- Donut with direct labels (name, count, percent) ----------
 function donut(id, data, centerTop, centerBottom) {
-  const W = 520, H = 300, cx = W / 2, cy = H / 2, R = 105, r = 62;
+  const small = narrow();
+  const W = small ? 330 : 520, R = small ? 95 : 105, r = small ? 58 : 62;
+  const pieH = small ? 2 * R + 20 : 300, H = small ? pieH + data.length * 24 : pieH;
+  const cx = W / 2, cy = pieH / 2;
   const total = data.reduce((a, d) => a + d.v, 0);
   const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
   const pt = (a, rad) => [cx + rad * Math.sin(a), cy - rad * Math.cos(a)];
@@ -308,6 +333,15 @@ function donut(id, data, centerTop, centerBottom) {
       d: `M${x0},${y0} A${R},${R} 0 ${large} 1 ${x1},${y1} L${x2},${y2} A${r},${r} 0 ${large} 0 ${x3},${y3} Z` }, svg);
     const share = Math.round(100 * d.v / total);
     bindTip(p, `<b>${d.label}: ${d.v} (${share}%)</b>${d.note || ""}`);
+    if (small) {
+      // legend rows under the pie instead of leader-line labels
+      const i = data.indexOf(d), ly = pieH + 10 + i * 24;
+      el("rect", { x: 40, y: ly, width: 12, height: 12, rx: 3, fill: d.c }, svg);
+      el("text", { x: 60, y: ly + 11 }, svg).textContent = d.label;
+      el("text", { x: W - 40, y: ly + 11, "text-anchor": "end", class: "t2 num" }, svg).textContent = `${d.v} · ${share}%`;
+      a0 = a1;
+      return;
+    }
     // label
     const am = (a0 + a1) / 2, [lx0, ly0] = pt(am, R + 4), [lx1, ly1] = pt(am, R + 18);
     const right = Math.sin(am) >= 0, lx2 = lx1 + (right ? 12 : -12);
