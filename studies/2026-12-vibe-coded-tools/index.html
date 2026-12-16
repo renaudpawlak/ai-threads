@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vibe-coded internal tools use/adoption study</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #ffffff;
+  --ink: #191919; --ink-2: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2;
+  --border: rgba(11,11,11,0.10);
+  --bar: #257de0;
+  /* stance: diverging blue (used) <-> red (not used), gray = no answer */
+  --yes: #1b64be; --some: #84b9f3; --copy: #f4a3a3; --no: #dc3c3d; --none: #c2c2c2;
+  /* roles: blues for developers, orange for non-developers */
+  --dev: #1b64be; --tool: #519ced; --vendor: #9dc8f7; --nondev: #f47230;
+  /* outcomes */
+  --adopted: #1b64be; --personal: #9c9c9c; --failed: #dc3c3d;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919;
+    --ink: #efefef; --ink-2: #9c9c9c;
+    --grid: #303030; --axis: #474747;
+    --border: rgba(255,255,255,0.10);
+    --bar: #338ced;
+    --yes: #338ced; --some: #1757ac; --copy: #a83a3b; --no: #eb6263; --none: #474747;
+    --dev: #338ced; --tool: #1b64be; --vendor: #0f4a96; --nondev: #e76624;
+    --adopted: #338ced; --personal: #666666; --failed: #eb6263;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --page: #0b0b0b; --surface: #191919;
+  --ink: #efefef; --ink-2: #9c9c9c;
+  --grid: #303030; --axis: #474747;
+  --border: rgba(255,255,255,0.10);
+  --bar: #338ced;
+  --yes: #338ced; --some: #1757ac; --copy: #a83a3b; --no: #eb6263; --none: #474747;
+  --dev: #338ced; --tool: #1b64be; --vendor: #0f4a96; --nondev: #e76624;
+  --adopted: #338ced; --personal: #666666; --failed: #eb6263;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root {
+  background: var(--page); color: var(--ink);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  min-height: 100vh; padding: 32px 20px 64px;
+}
+.wrap { max-width: 1080px; margin: 0 auto; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+h2 { font-size: 17px; margin: 40px 0 12px; }
+h3 { font-size: 14px; margin: 0 0 2px; }
+.sub { color: var(--ink-2); margin: 0 0 20px; }
+.sub a { color: var(--bar); text-decoration: none; }
+.sub a:hover { text-decoration: underline; }
+.note { color: var(--ink-2); font-size: 12px; margin: 24px 0 0; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.tile, .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+.tile .v { font-size: 28px; font-weight: 600; }
+.tile .l { color: var(--ink-2); font-size: 12px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 16px; }
+.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.card .cap { color: var(--ink-2); font-size: 12px; margin-bottom: 8px; }
+svg { display: block; width: 100%; height: auto; overflow: visible; }
+svg text { fill: var(--ink); font-size: 12px; font-family: inherit; }
+svg .t2 { fill: var(--ink-2); }
+svg .big { font-size: 26px; font-weight: 600; }
+svg .num { font-variant-numeric: tabular-nums; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--ink-2); margin: 4px 0 12px; }
+.legend i, .chip i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; flex: none; }
+.zone .head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+.zone .head .n { color: var(--ink-2); font-size: 12px; }
+.zone .bar { display: flex; height: 10px; border-radius: 4px; overflow: hidden; gap: 2px; margin-bottom: 12px; }
+.chip { display: flex; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--grid); font-size: 13px; }
+.chip:last-child { border-bottom: 0; }
+.chip .t { color: var(--ink-2); margin-left: auto; font-size: 12px; padding-left: 8px; white-space: nowrap; }
+ul.list { list-style: none; margin: 6px 0 0; padding: 0; }
+ul.list li { padding: 7px 0; border-bottom: 1px solid var(--grid); display: flex; gap: 10px; align-items: baseline; }
+ul.list li:last-child { border-bottom: 0; }
+ul.list .ic { font-weight: 700; width: 14px; flex: none; }
+.good .ic { color: var(--yes); } .bad .ic { color: var(--no); } .dot .ic { color: var(--ink-2); }
+.pattern h3 { font-size: 15px; margin-bottom: 10px; }
+.pattern .lbl { color: var(--ink-2); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.pattern p { margin: 2px 0 10px; font-size: 13px; }
+.pattern .why { margin-bottom: 0; }
+#patterns { grid-template-columns: repeat(6, 1fr); }
+#patterns .pos { grid-column: span 3; }
+#patterns .neg { grid-column: span 2; }
+@media (max-width: 800px) { #patterns .pos, #patterns .neg { grid-column: span 6; } }
+.pattern.pos { border-left: 4px solid var(--yes); }
+.pattern.neg { border-left: 4px solid var(--no); }
+.pattern .tag { display: inline-block; font-size: 11px; font-weight: 600; margin-bottom: 6px; }
+.pattern.pos .tag { color: var(--yes); }
+.pattern.neg .tag { color: var(--no); }
+#tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--border);
+  box-shadow: 0 4px 16px rgba(0,0,0,.15); border-radius: 8px; padding: 8px 10px; font-size: 12px; max-width: 280px; display: none; z-index: 10; }
+#tip b { display: block; margin-bottom: 2px; }
+.hit { fill: transparent; }
+.slice:hover { opacity: .85; }
+.top-right { float: right; display: flex; align-items: center; gap: 12px; }
+.gh { color: var(--ink-2); display: flex; }
+.gh:hover { color: var(--ink); }
+.theme-toggle { font: inherit; font-size: 12px; background: var(--surface); color: var(--ink-2); border: 1px solid var(--border); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<div class="wrap">
+
+<div class="top-right">
+  <a class="gh" href="https://github.com/renaudpawlak/ai-threads" title="ai-threads on GitHub" aria-label="ai-threads on GitHub">
+    <svg viewBox="0 0 16 16" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+  </a>
+  <button class="theme-toggle" id="themeBtn">Light / dark</button>
+</div>
+<h1>Vibe-coded internal tools use/adoption study</h1>
+<p class="sub">Built by <a href="https://www.linkedin.com/in/renaud-pawlak/">Renaud Pawlak</a> on 16 December 2026 from <a href="https://news.ycombinator.com/item?id=50908326">Ask HN: Are you using your co-workers vibecoded tools?</a><br>Vibe-coded with Claude Code</p>
+
+<div class="tiles" id="tiles"></div>
+
+<div class="grid2" style="margin-top:24px">
+  <div class="card">
+    <h3>Do you use your colleagues' vibe-coded tools?</h3>
+    <div class="cap">174 answers with a clear stance (27 unclear left out)</div>
+    <div id="stanceChart"></div>
+  </div>
+  <div class="card">
+    <h3>Why not use tools vibe-coded by others?</h3>
+    <div class="cap">Answers raising each reason</div>
+    <div id="themeChart"></div>
+  </div>
+</div>
+
+<div class="grid2" style="margin-top:16px">
+  <div class="card">
+    <h3>Type of vibe-coded tools</h3>
+    <div class="cap">Tools reported as used by others</div>
+    <div id="typeChart"></div>
+  </div>
+  <div class="card">
+    <h3>Who built the adopted tools</h3>
+    <div class="cap">Where the builder's role is stated</div>
+    <div id="roleChart"></div>
+  </div>
+</div>
+
+<h2>Adoption time line</h2>
+<div class="legend" id="effortLegend"></div>
+<div class="grid3" id="zones"></div>
+
+<h2>What makes a shared tool stick</h2>
+<div class="grid2">
+  <div class="card"><h3>Sticks</h3><ul class="list good" id="sticks"></ul></div>
+  <div class="card"><h3>Dies</h3><ul class="list bad" id="dies"></ul></div>
+</div>
+
+<h2>Emerging patterns</h2>
+<div class="grid3" id="patterns"></div>
+
+<p class="note">Counts come from manual coding of the comments. They are approximate.</p>
+
+</div>
+<div id="tip"></div>
+</div>
+
+<script>
+// ---------- Data (manual coding of the 201 top-level answers) ----------
+const stance = [
+  { label: "Used by others", v: 51, c: "var(--yes)", note: "They use colleagues' tools, or colleagues use theirs" },
+  { label: "Some / it depends", v: 22, c: "var(--some)", note: "One or two shared tools; the rest personal" },
+  { label: "No, but copy the idea", v: 9, c: "var(--copy)", note: "Fork it, or rebuild it their own way" },
+  { label: "Never used by others", v: 92, c: "var(--no)", note: "Only their own tools, or none" },
+  { label: "No clear answer", v: 27, c: "var(--none)", note: "Jokes, questions, side remarks" }
+];
+const reasons = [
+  ["Own tool is cheaper than learning theirs", 45],
+  ["Sharing needs an owner, docs, support", 31],
+  ["Distrust: quality, security", 23],
+  ["Tools are disposable", 19],
+  ["Governance, hosting, shadow IT", 18],
+  ["Fork or copy the idea instead", 16],
+  ["Numbers disagree across tools", 2]
+];
+const types = [
+  ["Developer tooling (CI, PRs, CLIs)", 14, "Code review, deployment, PR helpers, cloud admin"],
+  ["Domain / operations tools", 11, "Production testing, network diagnostics, translation, inventory forms"],
+  ["Agent skills, MCP, plugins", 6, "Picked up automatically by colleagues' agents"],
+  ["Dashboards and monitoring", 5, "Build status, monitoring, team trackers"],
+  ["SaaS replacements", 5, "Time tracking, project management, CRM, video calls"],
+  ["Hosting platforms for others' tools", 5, "Internal \"app stores\" with auth and review"]
+];
+const roles = [
+  { label: "Developer on the team", v: 28, c: "var(--dev)", note: "Built for themselves first, then shared" },
+  { label: "Tooling / platform team", v: 4, c: "var(--tool)", note: "Tool-building is their job" },
+  { label: "Platform vendor", v: 3, c: "var(--vendor)", note: "Sells infrastructure for this" },
+  { label: "Non-developer", v: 9, c: "var(--nondev)", note: "Project lead, manager, network engineer, ML scientist, IT admin" }
+];
+const OUT = { a: ["Adopted by others", "var(--adopted)"], p: ["Personal only", "var(--personal)"], n: ["Shared, not adopted", "var(--failed)"] };
+const zones = [
+  { title: "Within 1 hour", items: [
+    ["Throwaway script", "30 sec", "p"], ["Single-use app", "2 min", "p"], ["PR review dashboard", "10 min", "a"],
+    ["Own copy of a colleague's tool", "20 min", "p"], ["Any custom tool", "< 30 min", "p"] ] },
+  { title: "About 1 day", items: [
+    ["Time-tracking SaaS clone", "1 night", "a"] ] },
+  { title: "About 1 month or more", items: [
+    ["Change-request form generator", "3 weeks", "n"], ["Replacement for commercial software", "1 month", "p"],
+    ["Company-wide analytics tool", "months", "a"], ["In-house PM / CRM suite", "6+ months", "a"] ] }
+];
+const sticks = [
+  "A named owner who fixes things",
+  "Several contributors",
+  "Co-designed with its users",
+  "One-click install and update",
+  "Delivered as skills agents use",
+  "Collaborative job: shared dashboard, pipeline",
+  "Replaces something painful or costly"
+];
+const dies = [
+  "Fits only the author's workflow",
+  "No docs, no support, half-finished",
+  "Breaks on other machines",
+  "Unknown code and dependencies",
+  "Hosting and IT policy block it",
+  "Mandated without a real need",
+  "UI changes every week"
+];
+// good = true: positive pattern, false: negative pattern
+const patterns = [
+  ["Teams share AI skills (reusable instructions) instead of apps, so every colleague's AI assistant can use the same tools",
+   "Tools get reused without anyone having to learn them.", true],
+  ["Companies set up an internal \"app store\" where vibe-coded tools are registered, reviewed and hosted",
+   "Fewer duplicates; security and data access are checked in one place.", true],
+  ["Everyone rebuilds the same dashboard with different calculation formulas",
+   "Teams make decisions on different numbers.", false],
+  ["Scheduled AI jobs do work that a simple script could do, at a much higher cost",
+   "Large, hidden AI spending.", false],
+  ["Non-developers can build their own tools, but few keep doing it",
+   "Most business users still want ready-made tools.", false]
+];
+
+// ---------- Tiles ----------
+const withStance = stance.filter(s => s.label !== "No clear answer").reduce((a, s) => a + s.v, 0);
+const pct = n => Math.round(100 * n / withStance) + "%";
+const tiles = [
+  [pct(92), "never used by others"],
+  [pct(51), "used by others"],
+  ["3–10×", "more effort to build for others than for yourself"],
+  ["1 in 2", "launched tools that survive"],
+  ["1 in 5", "non-developers kept building after setup"]
+];
+const tileHtml = t => t.map(([v, l]) => `<div class="tile"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("");
+document.getElementById("tiles").innerHTML = tileHtml(tiles);
+
+// ---------- Tooltip ----------
+const tip = document.getElementById("tip");
+function moveTip(e) {
+  const pad = 14, w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = e.clientX + pad, y = e.clientY + pad;
+  if (x + w > innerWidth - 8) x = e.clientX - w - pad;
+  if (y + h > innerHeight - 8) y = e.clientY - h - pad;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+function bindTip(node, html) {
+  node.addEventListener("mouseenter", e => { tip.innerHTML = html; tip.style.display = "block"; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", () => tip.style.display = "none");
+}
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs, parent) { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (parent) parent.appendChild(n); return n; }
+
+// ---------- Horizontal bar chart ----------
+function hbar(id, data, labelW) {
+  const W = 520, barH = 18, gap = 10;
+  const H = data.length * (barH + gap);
+  const max = Math.max(...data.map(d => d[1]));
+  const plotW = W - labelW - 40;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
+  el("line", { x1: labelW, x2: labelW, y1: 0, y2: H - gap + 2, stroke: "var(--axis)" }, svg);
+  data.forEach(([label, v, note], i) => {
+    const y = i * (barH + gap), w = Math.max(2, v / max * plotW), r = Math.min(4, w / 2);
+    const g = el("g", {}, svg);
+    el("text", { x: labelW - 8, y: y + barH / 2 + 4, "text-anchor": "end" }, g).textContent = label;
+    el("path", { fill: "var(--bar)",
+      d: `M${labelW + 1},${y} h${w - r} a${r},${r} 0 0 1 ${r},${r} v${barH - 2 * r} a${r},${r} 0 0 1 -${r},${r} h-${w - r} z` }, g);
+    el("text", { x: labelW + 1 + w + 6, y: y + barH / 2 + 4, class: "num" }, g).textContent = v;
+    bindTip(el("rect", { class: "hit", x: 0, y: y - gap / 2, width: W, height: barH + gap }, g), `<b>${label}: ${v}</b>${note || ""}`);
+  });
+  document.getElementById(id).appendChild(svg);
+}
+hbar("themeChart", reasons, 250);
+hbar("typeChart", types, 230);
+
+// ---------- Donut with direct labels (name, count, percent) ----------
+function donut(id, data, centerTop, centerBottom) {
+  const W = 520, H = 300, cx = W / 2, cy = H / 2, R = 105, r = 62;
+  const total = data.reduce((a, d) => a + d.v, 0);
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
+  const pt = (a, rad) => [cx + rad * Math.sin(a), cy - rad * Math.cos(a)];
+  let a0 = 0;
+  data.forEach(d => {
+    const a1 = a0 + d.v / total * 2 * Math.PI, large = a1 - a0 > Math.PI ? 1 : 0;
+    const [x0, y0] = pt(a0, R), [x1, y1] = pt(a1, R), [x2, y2] = pt(a1, r), [x3, y3] = pt(a0, r);
+    const p = el("path", { class: "slice", fill: d.c, stroke: "var(--surface)", "stroke-width": 2,
+      d: `M${x0},${y0} A${R},${R} 0 ${large} 1 ${x1},${y1} L${x2},${y2} A${r},${r} 0 ${large} 0 ${x3},${y3} Z` }, svg);
+    const share = Math.round(100 * d.v / total);
+    bindTip(p, `<b>${d.label}: ${d.v} (${share}%)</b>${d.note || ""}`);
+    // label
+    const am = (a0 + a1) / 2, [lx0, ly0] = pt(am, R + 4), [lx1, ly1] = pt(am, R + 18);
+    const right = Math.sin(am) >= 0, lx2 = lx1 + (right ? 12 : -12);
+    el("polyline", { points: `${lx0},${ly0} ${lx1},${ly1} ${lx2},${ly1}`, fill: "none", stroke: "var(--axis)" }, svg);
+    const anchor = right ? "start" : "end", tx = lx2 + (right ? 4 : -4);
+    el("text", { x: tx, y: ly1 - 2, "text-anchor": anchor }, svg).textContent = d.label;
+    el("text", { x: tx, y: ly1 + 13, "text-anchor": anchor, class: "t2 num" }, svg).textContent = `${d.v} · ${share}%`;
+    a0 = a1;
+  });
+  el("text", { x: cx, y: cy + 4, "text-anchor": "middle", class: "big num" }, svg).textContent = centerTop;
+  el("text", { x: cx, y: cy + 22, "text-anchor": "middle", class: "t2" }, svg).textContent = centerBottom;
+  document.getElementById(id).appendChild(svg);
+}
+donut("stanceChart", stance.filter(s => s.label !== "No clear answer"), String(withStance), "answers");
+donut("roleChart", roles, "44", "builders");
+
+// ---------- Effort zones ----------
+document.getElementById("effortLegend").innerHTML = Object.values(OUT).map(([l, c]) => `<span><i style="background:${c}"></i>${l}</span>`).join("");
+document.getElementById("zones").innerHTML = zones.map(z => {
+  const n = z.items.length, adopted = z.items.filter(i => i[2] === "a").length;
+  const order = ["a", "p", "n"];
+  const sorted = [...z.items].sort((x, y) => order.indexOf(x[2]) - order.indexOf(y[2]));
+  return `<div class="card zone">
+    <div class="head"><h3>${z.title}</h3><span class="n">${adopted} of ${n} adopted</span></div>
+    <div class="bar">${sorted.map(i => `<span style="flex:1;background:${OUT[i[2]][1]}"></span>`).join("")}</div>
+    ${sorted.map(([what, t, o]) => `<div class="chip"><i style="background:${OUT[o][1]}"></i>${what}<span class="t">${t}</span></div>`).join("")}
+  </div>`;
+}).join("");
+
+// ---------- Lists ----------
+const li = (arr, ic) => arr.map(s => `<li><span class="ic">${ic}</span>${s}</li>`).join("");
+document.getElementById("sticks").innerHTML = li(sticks, "+");
+document.getElementById("dies").innerHTML = li(dies, "−");
+document.getElementById("patterns").innerHTML = patterns.map(([h, cons, good]) => `<div class="card pattern ${good ? "pos" : "neg"}">
+  <span class="tag">${good ? "+ Positive" : "− Negative"}</span>
+  <h3>${h}</h3>
+  <div class="lbl">Consequence</div><p class="why">${cons}</p>
+</div>`).join("");
+
+// ---------- Theme toggle ----------
+document.getElementById("themeBtn").addEventListener("click", () => {
+  const root = document.documentElement;
+  const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  root.dataset.theme = dark ? "light" : "dark";
+});
+</script>
+</body>
+</html>
